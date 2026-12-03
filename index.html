@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control de Planta Industrial</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-light: #334155;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #475569;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Header */
+    header {
+      background-color: var(--surface);
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: 0.5px; }
+    .user-badge { font-size: 0.9rem; color: var(--text-muted); display: flex; align-items: center; gap: 1rem; }
+
+    /* Contenedores */
+    .container { max-width: 900px; width: 100%; margin: 2rem auto; padding: 0 1rem; flex: 1; }
+    .card { background-color: var(--surface); border-radius: 10px; padding: 1.5rem; border: 1px solid var(--border); margin-bottom: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); }
+    .hidden { display: none !important; }
+
+    /* Formularios e Inputs */
+    label { display: block; margin-bottom: 0.4rem; font-size: 0.9rem; color: var(--text-muted); font-weight: 500; }
+    input, select, textarea {
+      width: 100%;
+      padding: 0.75rem;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+
+    /* Botones */
+    .btn {
+      padding: 0.75rem 1.25rem;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .btn-primary { background-color: var(--primary); color: white; width: 100%; }
+    .btn-primary:hover { background-color: var(--primary-hover); }
+    .btn-success { background-color: var(--success); color: white; width: 100%; }
+    .btn-success:hover { background-color: #059669; }
+    .btn-secondary { background-color: var(--surface-light); color: var(--text); }
+    .btn-secondary:hover { background-color: var(--border); }
+    .btn-danger { background-color: var(--danger); color: white; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+
+    /* Menú Principal */
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .menu-btn {
+      background-color: var(--surface);
+      border: 2px solid var(--border);
+      color: var(--text);
+      padding: 2rem 1rem;
+      border-radius: 10px;
+      font-size: 1.2rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .menu-btn:hover { border-color: var(--primary); background-color: var(--surface-light); transform: translateY(-2px); }
+
+    /* Grid de Mesas */
+    .mesa-card {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .mesa-title { font-size: 1.1rem; font-weight: 700; color: var(--primary); margin-bottom: 0.75rem; border-bottom: 1px solid var(--surface-light); padding-bottom: 0.4rem; }
+    .mesa-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .input-bueno label { color: var(--success); }
+    .input-rechazo label { color: var(--danger); }
+
+    /* Tabla de Datos */
+    .table-wrapper { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.95rem; }
+    th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background-color: var(--bg); color: var(--text-muted); font-weight: 600; }
+    tr:hover { background-color: rgba(255,255,255,0.03); }
+
+    /* Alertas y Loader */
+    .alert { padding: 0.85rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.95rem; text-align: center; }
+    .alert-error { background-color: rgba(239, 68, 68, 0.2); border: 1px solid var(--danger); color: #fca5a5; }
+    .alert-success { background-color: rgba(16, 185, 129, 0.2); border: 1px solid var(--success); color: #6ee7b7; }
+    .loader { text-align: center; padding: 2rem; color: var(--text-muted); font-style: italic; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🏭 Gestión de Planta</h1>
+    <div id="userHeader" class="user-badge hidden">
+      <span>Operario: <strong id="currentUserDisplay" style="color:white;"></strong></span>
+      <button class="btn btn-danger" onclick="logout()">Salir</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Mensajes globales -->
+    <div id="globalAlert" class="alert hidden"></div>
+
+    <!-- VISTA 1: LOGIN -->
+    <div id="viewLogin" class="card" style="max-width: 420px; margin: 3rem auto;">
+      <h2 style="margin-bottom: 1.5rem; text-align: center;">Acceso a Planta</h2>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <label for="loginUser">Usuario</label>
+        <input type="text" id="loginUser" required autocomplete="off" placeholder="Introduce tu usuario">
+        
+        <label for="loginPass">Contraseña</label>
+        <input type="password" id="loginPass" required placeholder="••••••••">
+        
+        <button type="submit" class="btn btn-primary" id="btnLogin">Entrar</button>
+      </form>
+    </div>
+
+    <!-- VISTA 2: MENÚ PRINCIPAL -->
+    <div id="viewMenu" class="hidden">
+      <h2 style="margin-bottom: 1rem;">Selecciona una operación</h2>
+      <div class="menu-grid">
+        <button class="menu-btn" onclick="openSection('produccion')">📦 Producción</button>
+        <button class="menu-btn" onclick="openSection('mantenimiento')">🔧 Mantenimiento</button>
+        <button class="menu-btn" onclick="openSection('datos')">📊 Datos de Producción</button>
+      </div>
+    </div>
+
+    <!-- VISTA 3: PRODUCCIÓN -->
+    <div id="viewProduccion" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h2>Registro de Producción</h2>
+        <button class="btn btn-secondary" onclick="showMenu()">← Volver</button>
+      </div>
+      <form id="formProduccion" onsubmit="submitProduccion(event)">
+        <div id="mesasContainer"></div>
+        <button type="submit" class="btn btn-success" id="btnSaveProd">Guardar Producción</button>
+      </form>
+    </div>
+
+    <!-- VISTA 4: MANTENIMIENTO -->
+    <div id="viewMantenimiento" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+        <h2>Parte de Mantenimiento</h2>
+        <button class="btn btn-secondary" onclick="showMenu()">← Volver</button>
+      </div>
+      <form id="formMantenimiento" onsubmit="submitMantenimiento(event)">
+        <label for="mantMaquina">Máquina</label>
+        <select id="mantMaquina" required></select>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div>
+            <label for="mantInicio">Hora de Parada</label>
+            <input type="time" id="mantInicio" required>
+          </div>
+          <div>
+            <label for="mantFin">Hora de Arranque</label>
+            <input type="time" id="mantFin" required>
+          </div>
+        </div>
+
+        <label for="mantObs">Observaciones / Trabajo realizado</label>
+        <textarea id="mantObs" rows="4" required placeholder="Describe la intervención realizada..."></textarea>
+
+        <button type="submit" class="btn btn-success" id="btnSaveMant">Registrar Mantenimiento</button>
+      </form>
+    </div>
+
+    <!-- VISTA 5: DATOS DE PRODUCCIÓN -->
+    <div id="viewDatos" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h2>Histórico de Producción</h2>
+        <button class="btn btn-secondary" onclick="showMenu()">← Volver</button>
+      </div>
+      <div id="datosLoader" class="loader">Cargando registros desde Google Sheets...</div>
+      <div class="table-wrapper">
+        <table id="tablaProduccion" class="hidden">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Operario</th>
+              <th>Puesto / Mesa</th>
+              <th>Bueno (kg)</th>
+              <th>Rechazo (kg)</th>
+            </tr>
+          </thead>
+          <tbody id="tablaProduccionBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VISTA 6: PERFIL SECRETO ADMIN (FRAGNOR) -->
+    <div id="viewAdmin" class="hidden">
+      <div class="card">
+        <h2 style="color: var(--warning); margin-bottom: 0.5rem;">⚙️ Panel de Configuración Avanzada</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem;">Modo administrador secreto activo.</p>
+
+        <!-- 1. URL Base de Datos -->
+        <div style="margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border);">
+          <h3 style="margin-bottom: 0.75rem; font-size: 1.05rem;">1. URL de Google Apps Script</h3>
+          <label for="adminDbUrl">Enlace de implementación (/exec)</label>
+          <input type="url" id="adminDbUrl" placeholder="https://script.google.com/macros/s/.../exec">
+          <button class="btn btn-primary" onclick="saveDbUrl()">Actualizar URL y Recargar Datos</button>
+        </div>
+
+        <!-- 2. Añadir Mesa / Puesto -->
+        <div style="margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border);">
+          <h3 style="margin-bottom: 0.75rem; font-size: 1.05rem;">2. Añadir Nueva Mesa / Puesto de Trabajo</h3>
+          <label for="adminNewMesa">Nombre de la Mesa (ej. Mesa 6)</label>
+          <input type="text" id="adminNewMesa" placeholder="Mesa 6">
+          <button class="btn btn-success" id="btnAddMesa" onclick="adminAddMesa()">Añadir Puesto a Google Sheets</button>
+        </div>
+
+        <!-- 3. Añadir Operario -->
+        <div>
+          <h3 style="margin-bottom: 0.75rem; font-size: 1.05rem;">3. Crear Nuevo Operario</h3>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div>
+              <label for="adminNewUser">Usuario</label>
+              <input type="text" id="adminNewUser" placeholder="Nombre operario">
+            </div>
+            <div>
+              <label for="adminNewPass">Contraseña</label>
+              <input type="text" id="adminNewPass" placeholder="Contraseña">
+            </div>
+          </div>
+          <button class="btn btn-success" id="btnAddUser" onclick="adminAddUser()">Guardar Operario en Google Sheets</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // PEGA AQUÍ TU URL DE APPS SCRIPT POR DEFECTO (entre las comillas)
+    // =========================================================================
+    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyEhtTZTj2hklkFOcQ4Z2_37lAriw5rZKHAxzr_HcEqXmkyJ5m-bPxx8tb9sTQZ-GSG/exec"; 
+
+    // Estado de la aplicación
+    let scriptUrl = localStorage.getItem('planta_script_url') || DEFAULT_SCRIPT_URL;
+    let currentUser = null;
+    let appConfig = {
+      users: [],
+      mesas: ['Mesa 1', 'Mesa 2', 'Mesa 3', 'Mesa 4', 'Mesa 5'],
+      maquinas: ['Sin máquinas configuradas']
+    };
+
+    // Inicialización al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('adminDbUrl').value = scriptUrl;
+      if (scriptUrl) {
+        fetchConfig();
+      } else {
+        showAlert('⚠️ Base de datos no configurada. Entra con el usuario administrador para vincular la URL.', 'error');
+      }
+    });
+
+    function showAlert(msg, type = 'success') {
+      const el = document.getElementById('globalAlert');
+      el.textContent = msg;
+      el.className = `alert alert-${type}`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    // Cargar configuración desde la hoja "config"
+    async function fetchConfig() {
+      if (!scriptUrl) return;
+      try {
+        const res = await fetch(`${scriptUrl}?action=getConfig`);
+        const data = await res.json();
+        if (data.status === 'ok') {
+          appConfig.users = data.users || [];
+          if (data.mesas && data.mesas.length > 0) appConfig.mesas = data.mesas;
+          if (data.maquinas && data.maquinas.length > 0) appConfig.maquinas = data.maquinas;
+        }
+      } catch (err) {
+        console.error('Error cargando config:', err);
+        showAlert('Error al conectar con Google Sheets. Revisa la URL de Apps Script.', 'error');
+      }
+    }
+
+    // Gestión de Login
+    async function handleLogin(e) {
+      e.preventDefault();
+      const user = document.getElementById('loginUser').value.trim();
+      const pass = document.getElementById('loginPass').value.trim();
+
+      // 1. Comprobar perfil secreto
+      if (user === 'Fragnor' && pass === 'Fragnor1') {
+        currentUser = 'Fragnor (Admin)';
+        document.getElementById('currentUserDisplay').textContent = currentUser;
+        document.getElementById('userHeader').classList.remove('hidden');
+        hideAllViews();
+        document.getElementById('viewAdmin').classList.remove('hidden');
+        return;
+      }
+
+      // 2. Comprobar operarios de Google Sheets
+      if (!scriptUrl) {
+        showAlert('No hay URL de base de datos configurada.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnLogin');
+      btn.disabled = true;
+      btn.textContent = 'Verificando...';
+
+      // Aseguramos tener la última lista de usuarios
+      await fetchConfig();
+
+      btn.disabled = false;
+      btn.textContent = 'Entrar';
+
+      const validUser = appConfig.users.find(u => u.user.toLowerCase() === user.toLowerCase() && u.pass === pass);
+
+      if (validUser) {
+        currentUser = validUser.user;
+        document.getElementById('currentUserDisplay').textContent = currentUser;
+        document.getElementById('userHeader').classList.remove('hidden');
+        showMenu();
+      } else {
+        showAlert('Usuario o contraseña incorrectos.', 'error');
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById('loginForm').reset();
+      document.getElementById('userHeader').classList.add('hidden');
+      hideAllViews();
+      document.getElementById('viewLogin').classList.remove('hidden');
+    }
+
+    function hideAllViews() {
+      ['viewLogin', 'viewMenu', 'viewProduccion', 'viewMantenimiento', 'viewDatos', 'viewAdmin'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    function showMenu() {
+      hideAllViews();
+      document.getElementById('viewMenu').classList.remove('hidden');
+    }
+
+    // Navegación entre secciones
+    function openSection(section) {
+      hideAllViews();
+      if (section === 'produccion') {
+        renderMesasForm();
+        document.getElementById('viewProduccion').classList.remove('hidden');
+      } else if (section === 'mantenimiento') {
+        renderMaquinasSelect();
+        document.getElementById('viewMantenimiento').classList.remove('hidden');
+      } else if (section === 'datos') {
+        document.getElementById('viewDatos').classList.remove('hidden');
+        loadProduccionData();
+      }
+    }
+
+    // Renderizar dinámicamente las mesas desde la columna C de "config"
+    function renderMesasForm() {
+      const container = document.getElementById('mesasContainer');
+      container.innerHTML = '';
+      appConfig.mesas.forEach((mesa, idx) => {
+        container.innerHTML += `
+          <div class="mesa-card">
+            <div class="mesa-title">${mesa}</div>
+            <div class="mesa-inputs">
+              <div class="input-bueno">
+                <label for="bueno_${idx}">Material Bueno (kg)</label>
+                <input type="number" step="0.01" min="0" id="bueno_${idx}" data-mesa="${mesa}" placeholder="0">
+              </div>
+              <div class="input-rechazo">
+                <label for="rechazo_${idx}">Rechazo (kg)</label>
+                <input type="number" step="0.01" min="0" id="rechazo_${idx}" data-mesa="${mesa}" placeholder="0">
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    // Renderizar desplegable de máquinas desde la columna D de "config"
+    function renderMaquinasSelect() {
+      const select = document.getElementById('mantMaquina');
+      select.innerHTML = '<option value="">-- Selecciona una máquina --</option>';
+      appConfig.maquinas.forEach(maq => {
+        select.innerHTML += `<option value="${maq}">${maq}</option>`;
+      });
+    }
+
+    // Guardar Producción en Google Sheets
+    async function submitProduccion(e) {
+      e.preventDefault();
+      const registros = [];
+
+      appConfig.mesas.forEach((mesa, idx) => {
+        const valBueno = document.getElementById(`bueno_${idx}`).value;
+        const valRechazo = document.getElementById(`rechazo_${idx}`).value;
+        
+        // Guardamos todas las mesas (o solo las que tengan algún dato introducido)
+        if (valBueno !== '' || valRechazo !== '') {
+          registros.push({
+            mesa: mesa,
+            bueno: valBueno || 0,
+            rechazo: valRechazo || 0
+          });
+        }
+      });
+
+      if (registros.length === 0) {
+        showAlert('Introduce al menos un valor en alguna mesa antes de guardar.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveProd');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'saveProduccion',
+            operario: currentUser,
+            registros: registros
+          })
+        });
+
+        showAlert('✅ Producción registrada correctamente.');
+        document.getElementById('formProduccion').reset();
+        showMenu();
+      } catch (err) {
+        showAlert('Error al guardar los datos.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar Producción';
+      }
+    }
+
+    // Guardar Mantenimiento en Google Sheets
+    async function submitMantenimiento(e) {
+      e.preventDefault();
+      const payload = {
+        action: 'saveMantenimiento',
+        operario: currentUser,
+        maquina: document.getElementById('mantMaquina').value,
+        horaParada: document.getElementById('mantInicio').value,
+        horaArranque: document.getElementById('mantFin').value,
+        observaciones: document.getElementById('mantObs').value.trim()
+      };
+
+      const btn = document.getElementById('btnSaveMant');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        showAlert('✅ Parte de mantenimiento guardado.');
+        document.getElementById('formMantenimiento').reset();
+        showMenu();
+      } catch (err) {
+        showAlert('Error al guardar el mantenimiento.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Registrar Mantenimiento';
+      }
+    }
+
+    // Leer Datos de Producción desde Google Sheets
+    async function loadProduccionData() {
+      const loader = document.getElementById('datosLoader');
+      const table = document.getElementById('tablaProduccion');
+      const tbody = document.getElementById('tablaProduccionBody');
+
+      loader.classList.remove('hidden');
+      table.classList.add('hidden');
+      tbody.innerHTML = '';
+
+      try {
+        const res = await fetch(`${scriptUrl}?action=getProduccion`);
+        const json = await res.json();
+
+        if (json.status === 'ok' && json.data.length > 0) {
+          json.data.forEach(row => {
+            tbody.innerHTML += `
+              <tr>
+                <td>${row.fecha}</td>
+                <td>${row.operario}</td>
+                <td><strong>${row.mesa}</strong></td>
+                <td style="color: var(--success); font-weight:600;">${row.bueno} kg</td>
+                <td style="color: var(--danger);">${row.rechazo} kg</td>
+              </tr>
+            `;
+          });
+          loader.classList.add('hidden');
+          table.classList.remove('hidden');
+        } else {
+          loader.textContent = 'No hay registros de producción todavía.';
+        }
+      } catch (err) {
+        loader.textContent = 'Error al cargar los datos de producción.';
+      }
+    }
+
+    // =========================================================================
+    // FUNCIONES DEL PANEL SECRETO (FRAGNOR)
+    // =========================================================================
+    function saveDbUrl() {
+      const newUrl = document.getElementById('adminDbUrl').value.trim();
+      if (!newUrl) return showAlert('Introduce una URL válida.', 'error');
+      
+      scriptUrl = newUrl;
+      localStorage.setItem('planta_script_url', scriptUrl);
+      fetchConfig();
+      showAlert('✅ URL actualizada y guardada en este navegador.');
+    }
+
+    async function adminAddMesa() {
+      const nombreMesa = document.getElementById('adminNewMesa').value.trim();
+      if (!nombreMesa) return showAlert('Escribe el nombre de la mesa.', 'error');
+      if (!scriptUrl) return showAlert('Configura primero la URL de la base de datos.', 'error');
+
+      const btn = document.getElementById('btnAddMesa');
+      btn.disabled = true;
+      btn.textContent = 'Añadiendo...';
+
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'addMesa', nombreMesa: nombreMesa })
+        });
+        document.getElementById('adminNewMesa').value = '';
+        await fetchConfig();
+        showAlert(`✅ "${nombreMesa}" añadida a la pestaña config.`);
+      } catch (err) {
+        showAlert('Error al añadir mesa.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Añadir Puesto a Google Sheets';
+      }
+    }
+
+    async function adminAddUser() {
+      const nuevoUsuario = document.getElementById('adminNewUser').value.trim();
+      const nuevaPass = document.getElementById('adminNewPass').value.trim();
+      if (!nuevoUsuario || !nuevaPass) return showAlert('Rellena usuario y contraseña.', 'error');
+      if (!scriptUrl) return showAlert('Configura primero la URL de la base de datos.', 'error');
+
+      const btn = document.getElementById('btnAddUser');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'addUser', nuevoUsuario, nuevaPass })
+        });
+        document.getElementById('adminNewUser').value = '';
+        document.getElementById('adminNewPass').value = '';
+        await fetchConfig();
+        showAlert(`✅ Operario "${nuevoUsuario}" creado correctamente.`);
+      } catch (err) {
+        showAlert('Error al crear operario.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar Operario en Google Sheets';
+      }
+    }
+  </script>
+</body>
+</html>
